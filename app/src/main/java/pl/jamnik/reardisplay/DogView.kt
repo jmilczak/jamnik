@@ -20,13 +20,13 @@ class DogView(context: Context) : WebView(context) {
     private var alive = true
 
     private fun push(w: Weather) = main.post {
-        if (alive) evaluateJavascript("window.setWeather(${w.code},${w.tempC},${w.isDay},'')", null)
+        if (alive) evaluateJavascript("window.setWeather(${w.code},${w.tempC},${w.isDay},${org.json.JSONObject.quote(w.city)})", null)
     }
 
     private val refresh = object : Runnable {
         override fun run() {
             if (!alive) return
-            if (!weather.isFresh(15 * 60 * 1000L)) weather.fetch { push(it) }
+            if (!weather.isFresh(15 * 60 * 1000L) || weather.cached()?.city.isNullOrEmpty()) weather.fetch { push(it) }
             main.postDelayed(this, 30 * 60 * 1000L)
         }
     }

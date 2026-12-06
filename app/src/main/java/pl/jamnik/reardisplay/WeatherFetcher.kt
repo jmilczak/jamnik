@@ -10,7 +10,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
-data class Weather(val code: Int, val tempC: Double, val isDay: Boolean)
+data class Weather(val code: Int, val tempC: Double, val isDay: Boolean, val city: String = "")
 
 /**
  * Aktualna pogoda dla bieżącej lokalizacji z Open-Meteo (bez klucza).
@@ -23,7 +23,7 @@ class WeatherFetcher(private val context: Context) {
 
     fun cached(): Weather? {
         if (!prefs.contains("code")) return null
-        return Weather(prefs.getInt("code", 0), prefs.getFloat("temp", 0f).toDouble(), prefs.getBoolean("day", true))
+        return Weather(prefs.getInt("code", 0), prefs.getFloat("temp", 0f).toDouble(), prefs.getBoolean("day", true), prefs.getString("city", "") ?: "")
     }
 
     /** true, jeśli zapamiętana pogoda jest młodsza niż [maxAgeMs]. */
@@ -42,9 +42,9 @@ class WeatherFetcher(private val context: Context) {
         try {
             lm.getCurrentLocation(provider, null, io) { loc: Location? ->
                 val l = loc ?: lastKnown(lm) ?: return@getCurrentLocation
-                download(l.latitude, l.longitude)?.let { w ->
+                download(l.latitude, l.longitude)?.copy(city = cityName(l))?.let { w ->
                     prefs.edit().putInt("code", w.code).putFloat("temp", w.tempC.toFloat())
-                        .putBoolean("day", w.isDay).putLong("time", System.currentTimeMillis()).apply()
+                        .putBoolean("day", w.isDay).putString("city", w.city).putLong("time", System.currentTimeMillis()).apply()
                     onResult(w)
                 }
             }
@@ -55,6 +55,14 @@ class WeatherFetcher(private val context: Context) {
     private fun lastKnown(lm: LocationManager): Location? = try {
         lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }
     } catch (_: SecurityException) { null }
+
+    /** Nazwa miejscowości dla współrzędnych (geokoder systemu). */
+    @Suppress("DEPRECATION")
+    private fun cityName(l: Location): String = try {
+        val a = android.location.Geocoder(context, java.util.Locale("pl", "PL"))
+            .getFromLocation(l.latitude, l.longitude, 1)?.firstOrNull()
+        a?.locality ?: a?.subAdminArea ?: a?.adminArea ?: ""
+    } catch (_: Exception) { prefs.getString("city", "") ?: "" }
 
     private fun download(lat: Double, lon: Double): Weather? = try {
         val url = URL(

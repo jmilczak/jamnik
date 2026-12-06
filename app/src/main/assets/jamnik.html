@@ -20,7 +20,7 @@ html,body{margin:0;height:100%;background:#0f1726;overflow:hidden;-webkit-user-s
 #wx{position:absolute;top:4vh;right:4.5vw;display:flex;align-items:center;gap:1.2vw}
 #wxIcon{width:min(15vh,10vw);height:min(15vh,10vw)}
 #wxTemp{font-size:min(10vh,6.6vw);font-weight:300;font-variant-numeric:tabular-nums}
-#wxNote{position:absolute;top:calc(4vh + min(15vh,10vw));right:4.5vw;font-size:min(3.4vh,2.4vw);opacity:.65;white-space:nowrap}
+#wxNote{position:absolute;top:calc(4.5vh + min(15vh,10vw));right:4.5vw;font-size:min(4.4vh,3vw);opacity:.85;white-space:nowrap;max-width:40vw;overflow:hidden;text-overflow:ellipsis}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400&display=swap" rel="stylesheet">
@@ -282,9 +282,9 @@ const STATES={
   trot:  {w:3,  d:[2,4],     v:110, head:-.1, tailUp:.75,wag:.35,wagF:9, tongue:0},
   zoom:  {w:2.6,d:[1.6,3.2], v:290, head:-.22,tailUp:.35,wag:.12,wagF:11,tongue:1},
   sniff: {w:2,  d:[2,3.4],   v:16,  head:.48,  tailUp:.65,wag:.5, wagF:11,tongue:0},
-  wag:   {w:1.6,d:[1.4,2.4], v:0,   head:-.18,tailUp:.95,wag:1.1,wagF:17,tongue:.7},
-  bow:   {w:1.3,d:[1.1,1.5], v:0,   head:-.12,tailUp:1,  wag:1.2,wagF:19,tongue:.5},
-  jump:  {w:2.2,d:[.95,.95], v:140, head:-.2, tailUp:.8, wag:.4, wagF:12,tongue:.3}
+  wag:   {w:1.6,d:[1.4,2.4], v:0,   head:-.18,tailUp:.95,wag:1.1,wagF:17,tongue:0},
+  bow:   {w:1.3,d:[1.1,1.5], v:0,   head:-.12,tailUp:1,  wag:1.2,wagF:19,tongue:0},
+  jump:  {w:2.2,d:[.95,.95], v:140, head:-.2, tailUp:.8, wag:.4, wagF:12,tongue:0}
 };
 const dog=window.jamnik={x:0,dir:1,face:1,state:'trot',t:0,dur:3,ph:0,hops:0,sleep:0,target:0,started:false,
   v:0,head:0,tailUp:.6,wag:.3,wagF:9,tongue:0,pant:0,ear:0,earV:0,blinkT:2,blink:0,dustT:0,midTurn:false};
@@ -318,7 +318,7 @@ function update(dt){
   if(dog.midTurn&&dog.t>dog.dur*.5){dog.midTurn=false;dog.dir*=-1;dog.v*=.35;puff(dog.x,6,true)}
   dog.v=lerp(dog.v,st.v,dog.state==='jump'?1:k);
   for(const key of ['head','tailUp','wag','wagF'])dog[key]=lerp(dog[key],st[key],Math.min(1,dt*6));
-  if(dog.state==='zoom')dog.pant=1;dog.pant=Math.max(st.tongue,dog.pant-dt*.12);dog.tongue=lerp(dog.tongue,dog.pant>.35?dog.pant:0,Math.min(1,dt*5));
+  if(dog.state==='zoom'||dog.v>200)dog.pant=1;dog.pant=Math.max(0,dog.pant-dt*.6);dog.tongue=lerp(dog.tongue,dog.pant>.35?dog.pant:0,Math.min(1,dt*5));
   dog.x+=dog.v*s*dog.dir*dt;
   const g=GAITS[gaitFor(dog.v)];if(g.stride)dog.ph+=dt*dog.v*g.duty/g.stride;
   if(dog.v>200){dog.dustT-=dt;if(dog.dustT<0){dog.dustT=.09;puff(dog.x-dog.dir*55*s,2,false)}}
