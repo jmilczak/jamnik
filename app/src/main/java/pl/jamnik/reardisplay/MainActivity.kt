@@ -29,8 +29,15 @@ class MainActivity : Activity() {
         stepBtn = Button(this)
         fun btn(t: String, f: () -> Unit) = Button(this).apply { text = t; setOnClickListener { f() } }
 
+        val title = TextView(this).apply {
+            text = "Jamnik"; textSize = 26f; setPadding(48, 24, 48, 0)
+            setCompoundDrawablesRelative(
+                this@MainActivity.getDrawable(R.mipmap.ic_launcher)?.apply { setBounds(0, 0, 96, 96) }, null, null, null)
+            compoundDrawablePadding = 24
+        }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            addView(title)
             addView(status)
             addView(stepBtn)
             addView(btn("Odśwież diagnostykę") { update() })
@@ -44,7 +51,15 @@ class MainActivity : Activity() {
             addView(btn("Bez ograniczeń baterii") { askBattery() })
             addView(btn("Uprawnienia Xiaomi (autostart, okna w tle)") { openXiaomiPerms() })
         }
-        setContentView(ScrollView(this).apply { addView(col) })
+        val scroll = ScrollView(this).apply { addView(col) }
+        // Margines na pasek stanu i wycięcie aparatu, żeby nic nie było zasłonięte
+        scroll.setOnApplyWindowInsetsListener { v, insets ->
+            val b = insets.getInsets(android.view.WindowInsets.Type.systemBars() or
+                android.view.WindowInsets.Type.displayCutout())
+            v.setPadding(b.left, b.top + 16, b.right, b.bottom + 16)
+            insets
+        }
+        setContentView(scroll)
     }
 
     override fun onResume() { super.onResume(); update() }
