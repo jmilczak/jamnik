@@ -109,7 +109,11 @@ class JamnikService : Service() {
     private var lastLaunch = 0L
     private var wasOn = false
 
-    /** Gdy tylny ekran się włącza – uruchamia na nim jamnika (DogActivity z miui.rear.policy = 1). */
+    /**
+     * Jamnik startuje TYLKO w chwili włączenia tylnego ekranu (dwie próby: po 0,4 s i 1,6 s,
+     * bo ekran Xiaomi zwykle pojawia się chwilę po wybudzeniu). Jeśli potem przesuniesz
+     * na ekran Xiaomi, jamnik nie wraca na siłę aż do następnego włączenia – koniec „walki”.
+     */
     private fun refresh() {
         val rear = Displays.rear(this)
         if (rear == null) { lastResult = "system nie udostępnia tylnego ekranu aplikacjom"; detach(); return }
@@ -117,11 +121,13 @@ class JamnikService : Service() {
         val wokeUp = on && !wasOn
         wasOn = on
         if (!on) { detach(); return }
-        val now = System.currentTimeMillis()
-        if (DogActivity.visibleOn == rear.displayId || dog != null) return
-        if (!wokeUp && now - lastLaunch < 4000) return      // bez pętli ponownych startów
-        lastLaunch = now
-        showOnRear(rear)
+        if (!wokeUp) return
+        for (delay in longArrayOf(400, 1600)) main.postDelayed({
+            val d = Displays.rear(this) ?: return@postDelayed
+            if (d.state == Display.STATE_ON && DogActivity.visibleOn != d.displayId && dog == null) {
+                lastLaunch = System.currentTimeMillis(); showOnRear(d)
+            }
+        }, delay)
     }
 
     fun showOnRear(rear: Display) {

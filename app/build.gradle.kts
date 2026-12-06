@@ -11,8 +11,10 @@ android {
         applicationId = "pl.jamnik.reardisplay"
         minSdk = 30
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // numer kolejnego budowania na GitHubie – telefon i launcher widzą każdą wersję jako nową
+        val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = build
+        versionName = "1.$build"
     }
     buildTypes {
         release { isMinifyEnabled = false }
