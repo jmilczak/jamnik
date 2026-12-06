@@ -62,7 +62,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-        <!-- Shizuku: dostęp do poleceń systemowych (am start --display, ukrycie ekranu Xiaomi) -->
+        <!-- Shizuku: dostęp do poleceń systemowych (start na tylnym ekranie, ukrycie ekranu Xiaomi) -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"
