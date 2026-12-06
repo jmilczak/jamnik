@@ -29,11 +29,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Jamnik na tylnym ekranie. HyperOS wpuszcza na tylny wyświetlacz tylko aktywności
+             z meta-data miui.rear.policy = 1 (tego samego klucza używa aparat Xiaomi). -->
         <activity
             android:name=".DogActivity"
-            android:exported="false"
+            android:exported="true"
             android:resizeableActivity="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden" />
+            android:excludeFromRecents="true"
+            android:taskAffinity="pl.jamnik.reardisplay.rear"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden">
+            <meta-data android:name="miui.rear.policy" android:value="1" />
+        </activity>
 
         <!-- Usługa w tle: pokazuje jamnika, gdy tylny ekran świeci, i chowa go, gdy gaśnie -->
         <service

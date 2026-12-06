@@ -1,5 +1,6 @@
 package pl.jamnik.reardisplay
 
+import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -31,11 +32,14 @@ class JamnikService : Service() {
 
     companion object {
         const val ACTION_STOP = "pl.jamnik.STOP"
+        const val ACTION_SHOW = "pl.jamnik.SHOW"
         private const val CHANNEL = "jamnik"
         @Volatile var running = false
         @Volatile var lastResult = "jeszcze nie próbowano"
         fun start(ctx: Context) =
             ctx.startForegroundService(Intent(ctx, JamnikService::class.java))
+        fun show(ctx: Context) =
+            ctx.startForegroundService(Intent(ctx, JamnikService::class.java).setAction(ACTION_SHOW))
         fun stop(ctx: Context) =
             ctx.startService(Intent(ctx, JamnikService::class.java).setAction(ACTION_STOP))
     }
@@ -80,6 +84,10 @@ class JamnikService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SHOW) {
+            Displays.rear(this)?.let { lastLaunch = System.currentTimeMillis(); showOnRear(it) }
+            return START_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             getSharedPreferences("cfg", MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
             stopSelf(); return START_NOT_STICKY
@@ -98,21 +106,38 @@ class JamnikService : Service() {
         super.onDestroy()
     }
 
-    /** Pokazuje lub chowa jamnika zależnie od stanu tylnego ekranu. */
+    private var lastLaunch = 0L
+    private var wasOn = false
+
+    /** Gdy tylny ekran się włącza – uruchamia na nim jamnika (DogActivity z miui.rear.policy = 1). */
     private fun refresh() {
         val rear = Displays.rear(this)
         if (rear == null) { lastResult = "system nie udostępnia tylnego ekranu aplikacjom"; detach(); return }
-        val interactive = getSystemService(PowerManager::class.java).isInteractive
-        val on = when (rear?.state) {
-            null -> false
-            Display.STATE_ON -> true
-            Display.STATE_OFF -> false
-            Display.STATE_UNKNOWN -> interactive
-            else -> false          // AOD / doze – nie animujemy, oszczędzamy baterię
+        val on = rear.state == Display.STATE_ON
+        val wokeUp = on && !wasOn
+        wasOn = on
+        if (!on) { detach(); return }
+        val now = System.currentTimeMillis()
+        if (DogActivity.visibleOn == rear.displayId || dog != null) return
+        if (!wokeUp && now - lastLaunch < 4000) return      // bez pętli ponownych startów
+        lastLaunch = now
+        showOnRear(rear)
+    }
+
+    fun showOnRear(rear: Display) {
+        try {
+            val opts = ActivityOptions.makeBasic().setLaunchDisplayId(rear.displayId)
+            startActivity(
+                Intent(this, DogActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(DogActivity.EXTRA_REAR, rear.displayId),
+                opts.toBundle()
+            )
+            lastResult = "wysłano jamnika na #${rear.displayId} ${rear.name}"
+        } catch (e: Exception) {
+            lastResult = "start na tylnym ekranie odrzucony (${e.javaClass.simpleName}) – próbuję nakładki"
+            attach(rear)
         }
-        if (on && rear != null) {
-            if (dog == null || shownOn != rear.displayId) { detach(); attach(rear) }
-        } else detach()
     }
 
     private fun attach(display: Display) {

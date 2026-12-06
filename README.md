@@ -7,6 +7,13 @@ Animowany czarny jamnik (chodzi, biega, węszy, macha ogonem, podskakuje; po dot
 2. Podłącz telefon z włączonym debugowaniem USB (Ustawienia → O telefonie → 7× „Wersja HyperOS”, potem Opcje programisty → Debugowanie USB).
 3. Run ▶. Przy pierwszym starcie zezwól na lokalizację.
 
+## Jak jamnik trafia na tylny ekran
+HyperOS blokuje zwykłe aplikacje na tylnym wyświetlaczu, ale wpuszcza aktywności oznaczone
+`<meta-data android:name="miui.rear.policy" android:value="1" />` (tak robi aparat Xiaomi).
+`DogActivity` ma ten znacznik, a `JamnikService` uruchamia ją na wyświetlaczu #1 za każdym razem,
+gdy tylny ekran się włącza. Pomysł zaczerpnięty z otwartych projektów dla Xiaomi 17/18 Pro
+(np. github.com/Hogiebear7/system-rear).
+
 ## Działanie w tle
 Aplikacja uruchamia usługę `JamnikService`, która działa cały czas bez widocznego powiadomienia (włączanie i wyłączanie – z ikony aplikacji):
 - gdy tylny ekran się włącza (także po odblokowaniu), usługa kładzie na nim jamnika jako okno nakładki,

@@ -2,15 +2,34 @@ package pl.jamnik.reardisplay
 
 import android.app.Activity
 import android.os.Bundle
+import android.view.Display
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 
-/** Pełnoekranowy podgląd jamnika (oraz awaryjny sposób startu bez uprawnienia nakładki). */
+/**
+ * Jamnik na pełnym ekranie. Uruchamiana przez JamnikService na tylnym wyświetlaczu
+ * (w manifeście ma miui.rear.policy = 1 – bez tego HyperOS nie wpuszcza aplikacji na tylny ekran).
+ * Bez EXTRA_REAR działa jako podgląd na głównym ekranie.
+ */
 class DogActivity : Activity() {
+    companion object {
+        const val EXTRA_REAR = "rear"
+        /** ID wyświetlacza, na którym jamnik jest teraz widoczny, albo -1. */
+        @Volatile var visibleOn = -1
+    }
+
     private lateinit var dog: DogView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val wanted = intent.getIntExtra(EXTRA_REAR, -1)
+        val here = display?.displayId ?: Display.DEFAULT_DISPLAY
+        if (wanted >= 0 && here != wanted) {
+            // System przekierował start na główny ekran – nie pokazujemy tam jamnika
+            JamnikService.lastResult = "HyperOS przeniósł start na ekran #$here zamiast #$wanted"
+            finish(); return
+        }
+        setShowWhenLocked(true)
         dog = DogView(this)
         setContentView(dog)
         window.insetsController?.let {
@@ -19,5 +38,20 @@ class DogActivity : Activity() {
         }
     }
 
-    override fun onDestroy() { dog.stop(); super.onDestroy() }
+    override fun onStart() {
+        super.onStart()
+        if (!::dog.isInitialized) return
+        visibleOn = display?.displayId ?: 0
+        if (visibleOn != Display.DEFAULT_DISPLAY) JamnikService.lastResult = "jamnik widoczny na tylnym ekranie #$visibleOn ✓"
+        dog.onResume(); dog.resumeTimers()
+    }
+
+    override fun onStop() {
+        // ekran zgasł albo inna karta przykryła jamnika – zatrzymujemy animację (oszczędność baterii)
+        if (::dog.isInitialized) { dog.onPause(); dog.pauseTimers() }
+        visibleOn = -1
+        super.onStop()
+    }
+
+    override fun onDestroy() { if (::dog.isInitialized) dog.stop(); super.onDestroy() }
 }

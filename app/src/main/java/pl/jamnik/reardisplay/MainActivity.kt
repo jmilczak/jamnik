@@ -40,6 +40,9 @@ class MainActivity : Activity() {
             addView(title)
             addView(status)
             addView(stepBtn)
+            addView(btn("Pokaż jamnika na tylnym ekranie teraz") {
+                setDogEnabled(true); JamnikService.show(this@MainActivity); later(::update)
+            })
             addView(btn("Odśwież diagnostykę") { update() })
             addView(btn("Wyłącz jamnika") { setDogEnabled(false); JamnikService.stop(this@MainActivity); later(::update) })
             addView(btn("Podgląd na tym ekranie") {
