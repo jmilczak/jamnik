@@ -33,6 +33,7 @@ class JamnikService : Service() {
         const val ACTION_STOP = "pl.jamnik.STOP"
         private const val CHANNEL = "jamnik"
         @Volatile var running = false
+        @Volatile var lastResult = "jeszcze nie próbowano"
         fun start(ctx: Context) =
             ctx.startForegroundService(Intent(ctx, JamnikService::class.java))
         fun stop(ctx: Context) =
@@ -100,6 +101,7 @@ class JamnikService : Service() {
     /** Pokazuje lub chowa jamnika zależnie od stanu tylnego ekranu. */
     private fun refresh() {
         val rear = Displays.rear(this)
+        if (rear == null) { lastResult = "system nie udostępnia tylnego ekranu aplikacjom"; detach(); return }
         val interactive = getSystemService(PowerManager::class.java).isInteractive
         val on = when (rear?.state) {
             null -> false
@@ -114,16 +116,8 @@ class JamnikService : Service() {
     }
 
     private fun attach(display: Display) {
-        if (!Settings.canDrawOverlays(this)) {
-            // Bez zgody na nakładkę próbujemy uruchomić aktywność (HyperOS może to zablokować)
-            try {
-                val opts = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display.displayId)
-                startActivity(Intent(this, DogActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), opts.toBundle())
-                shownOn = display.displayId
-            } catch (_: Exception) {}
-            return
-        }
+        // Bez zgody na nakładkę nic nie robimy – start aktywności mógłby trafić na główny ekran
+        if (!Settings.canDrawOverlays(this)) { lastResult = "brak zgody na nakładkę"; return }
         try {
             val wctx = createDisplayContext(display)
                 .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
@@ -144,8 +138,10 @@ class JamnikService : Service() {
             val v = DogView(wctx)
             manager.addView(v, lp)
             dog = v; wm = manager; shownOn = display.displayId
+            lastResult = "jamnik na #${display.displayId} ${display.name}"
         } catch (e: Exception) {
             dog = null; wm = null; shownOn = -1
+            lastResult = "system odmówił: ${e.javaClass.simpleName} ${e.message ?: ""}"
         }
     }
 

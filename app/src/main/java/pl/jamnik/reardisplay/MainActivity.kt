@@ -33,6 +33,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
             addView(status)
             addView(stepBtn)
+            addView(btn("Odśwież diagnostykę") { update() })
             addView(btn("Wyłącz jamnika") { setDogEnabled(false); JamnikService.stop(this@MainActivity); later(::update) })
             addView(btn("Podgląd na tym ekranie") {
                 startActivity(Intent(this@MainActivity, DogActivity::class.java))
@@ -91,7 +92,7 @@ class MainActivity : Activity() {
             else -> {
                 if (isDogEnabled() && !JamnikService.running) JamnikService.start(this)
                 if (isDogEnabled()) {
-                    info.append("Jamnik działa w tle ✓\nGaśnie razem z ekranem i wraca po jego włączeniu.")
+                    info.append("Usługa działa ✓\nOstatnia próba: ${JamnikService.lastResult}")
                     stepBtn.text = "Uruchom ponownie"
                     stepBtn.setOnClickListener {
                         JamnikService.stop(this); later { setDogEnabled(true); JamnikService.start(this); update() }

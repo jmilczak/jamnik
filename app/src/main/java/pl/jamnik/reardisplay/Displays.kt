@@ -17,7 +17,16 @@ object Displays {
 
     fun describe(context: Context): String =
         context.getSystemService(DisplayManager::class.java).displays
-            .joinToString("\n") { "#${it.displayId} ${it.name} – ${stateName(it.state)}" }
+            .joinToString("\n") { d ->
+                val m = android.util.DisplayMetrics().also { d.getRealMetrics(it) }
+                val f = buildList {
+                    if (d.flags and Display.FLAG_PRIVATE != 0) add("prywatny")
+                    if (d.flags and Display.FLAG_PRESENTATION != 0) add("prezentacja")
+                    if (d.flags and Display.FLAG_SECURE != 0) add("bezpieczny")
+                }.joinToString(",")
+                "#${d.displayId} ${d.name} ${m.widthPixels}×${m.heightPixels} – ${stateName(d.state)}" +
+                    (if (f.isNotEmpty()) " [$f]" else "")
+            }
 
     fun stateName(s: Int) = when (s) {
         Display.STATE_ON -> "włączony"
