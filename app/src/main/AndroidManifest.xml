@@ -23,11 +23,22 @@
             android:name=".MainActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Material.NoActionBar">
+        </activity>
+
+        <!-- Nowy punkt startowy: launcher Xiaomi traktuje go jako nową pozycję
+             i wczytuje ikonę z jamnikiem zamiast zapamiętanej domyślnej. -->
+        <activity-alias
+            android:name=".JamnikIkona"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <!-- Jamnik na tylnym ekranie. HyperOS wpuszcza na tylny wyświetlacz tylko aktywności
              z meta-data miui.rear.policy = 1 (tego samego klucza używa aparat Xiaomi). -->
