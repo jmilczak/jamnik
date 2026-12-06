@@ -15,12 +15,12 @@ html,body{margin:0;height:100%;background:#0f1726;overflow:hidden;-webkit-user-s
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #scene{position:fixed;inset:0;width:100%;height:100%;display:block}
 .hud{position:fixed;inset:0;pointer-events:none;padding:4.5vh 4.5vw 0 calc(4.5vw + var(--cam-left));color:#fff;font-family:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-shadow:0 2px 10px rgba(0,0,0,.35)}
-#time{font-size:min(17vh,10vw);font-weight:200;line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-#date{font-size:min(4.6vh,2.9vw);font-weight:400;opacity:.9;margin-top:1.2vh;white-space:nowrap}
+#time{font-size:min(21vh,12.4vw);font-weight:200;line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#date{font-size:min(5.8vh,3.5vw);font-weight:400;opacity:.9;margin-top:1.2vh;white-space:nowrap}
 #wx{position:absolute;top:4vh;right:4.5vw;display:flex;align-items:center;gap:1.2vw}
-#wxIcon{width:min(15vh,10vw);height:min(15vh,10vw)}
-#wxTemp{font-size:min(10vh,6.6vw);font-weight:300;font-variant-numeric:tabular-nums}
-#wxNote{position:absolute;top:calc(4.5vh + min(15vh,10vw));right:4.5vw;font-size:min(4vh,2.7vw);opacity:.85;max-width:30vw;text-align:right;line-height:1.15}
+#wxIcon{display:none}  /* pogodę pokazuje niebo w tle */
+#wxTemp{font-size:min(14vh,8.4vw);line-height:1;font-weight:300;font-variant-numeric:tabular-nums}
+#wxNote{position:absolute;top:calc(5.5vh + min(14vh,8.4vw));right:4.5vw;font-size:min(5.2vh,3.2vw);opacity:.9;max-width:25vw;text-align:right;line-height:1.15}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400&display=swap" rel="stylesheet">
@@ -49,10 +49,28 @@ const elT=document.getElementById('time'),elD=document.getElementById('date');
 function tick(){
   const d=new Date();
   elT.textContent=d.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'});
-  let s=d.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  elD.textContent=s.charAt(0).toUpperCase()+s.slice(1);
+  const dni=['Niedz.','Pon.','Wt.','Śr.','Czw.','Pt.','Sob.'];
+  elD.textContent=dni[d.getDay()]+', '+d.toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'}).replace(/\s*r\.$/,'');
 }
-tick();setInterval(tick,1000);
+// automatyczne dopasowanie: jeśli tekst zbliża się do pogody, lekko go zmniejsz
+function textBox(el){const r=document.createRange();r.selectNodeContents(el);return r.getBoundingClientRect()}
+function fit(){
+  const pairs=[['time','wxTemp'],['time','wxNote'],['date','wxNote'],['date','wxTemp']];
+  for(const id of ['time','date']){document.getElementById(id).style.fontSize=''}
+  for(const [a,b] of pairs){
+    const A=document.getElementById(a),B=document.getElementById(b);if(!B.textContent.trim())continue;
+    for(let i=0;i<30;i++){
+      const ra=textBox(A),rb=textBox(B);
+      const overlapY=ra.bottom>rb.top&&ra.top<rb.bottom;
+      if(!overlapY||ra.right+innerWidth*.025<rb.left)break;
+      A.style.fontSize=(parseFloat(getComputedStyle(A).fontSize)*.96)+'px';
+    }
+  }
+}
+let lastTxt='';
+function tickFit(){tick();const k=elT.textContent+elD.textContent+document.getElementById('wxTemp').textContent+document.getElementById('wxNote').textContent;if(k!==lastTxt){lastTxt=k;fit()}}
+tickFit();setInterval(tickFit,1000);addEventListener('resize',()=>{lastTxt=''});
+if(document.fonts)document.fonts.ready.then(()=>{lastTxt=''});
 
 /* ---------- pogoda ---------- */
 const icons={
