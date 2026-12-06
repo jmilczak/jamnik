@@ -72,6 +72,7 @@ function iconFor(code,day){
   return small(icons.cloud,0,-8,1)+icons.rain;
 }
 window.setWeather=function(code,temp,isDay,note){
+  if(typeof WX!=='undefined'){WX.code=+code;WX.day=(isDay===undefined||isDay===null)?null:!!(isDay&&isDay!==0)}
   document.getElementById('wxIcon').innerHTML=iconFor(+code,isDay!==false&&isDay!==0);
   document.getElementById('wxTemp').textContent=Math.round(temp)+'°C';
   document.getElementById('wxNote').textContent=note||'';
@@ -84,22 +85,117 @@ function browserWeather(){
      .then(r=>r.json()).then(j=>window.setWeather(j.current.weather_code,j.current.temperature_2m,j.current.is_day,'')).catch(fallback);
   },fallback,{timeout:8000});
 }
-if(window.AndroidBridge){try{window.AndroidBridge.ready()}catch(e){}}else{browserWeather();setInterval(browserWeather,30*60*1000)}
+if(window.AndroidBridge){try{window.AndroidBridge.ready()}catch(e){}}else{browserWeather();setInterval(browserWeather,30*60*1000);
+  const demo=[[0,'słońce'],[2,'trochę chmur'],[3,'pochmurno'],[61,'deszcz'],[95,'burza'],[73,'śnieg'],[45,'mgła']];let di=0;
+  const wx=document.getElementById('wx');wx.style.pointerEvents='auto';wx.style.cursor='pointer';
+  wx.addEventListener('click',()=>{const d=demo[di++%demo.length];window.setWeather(d[0],d[0]>=71&&d[0]<=77?-2:d[0]===0?18:9,null,'podgląd: '+d[1]+' (stuknij, by zmienić)')});}
 
-/* ---------- scena ---------- */
+/* ---------- scena zgodna z pogodą ---------- */
+const WX={code:2,day:null};
+const isRain=c=>(c>=51&&c<=67)||(c>=80&&c<=82)||c>=95;
+const isSnow=c=>(c>=71&&c<=77)||c===85||c===86;
+const isFog=c=>c===45||c===48;
+const cloudCount=c=>c===0?0:c===1?2:c===2?3:c===3?6:isFog(c)?3:7;
 let stars=[];for(let i=0;i<40;i++)stars.push([Math.random(),Math.random()*.5,Math.random()*1.2+.3,Math.random()*6]);
+const clouds=[];for(let i=0;i<8;i++)clouds.push({x:Math.random(),y:.34+Math.random()*.2,k:.6+Math.random()*.7,v:.006+Math.random()*.01});
+const drops=[];for(let i=0;i<150;i++)drops.push({x:Math.random(),y:Math.random(),v:.9+Math.random()*.6,ph:Math.random()*6});
+let lastScene=0,flash=0;
+function cloud(x,y,r,col){
+  ctx.fillStyle=col;ctx.beginPath();
+  ctx.arc(x,y,r,0,7);ctx.arc(x+r*.95,y-r*.35,r*1.15,0,7);ctx.arc(x+r*2.1,y,r*.95,0,7);ctx.arc(x+r*1.1,y+r*.25,r*.9,0,7);ctx.fill();
+}
 function drawScene(t){
-  const h=new Date().getHours(),day=h>=7&&h<17;
-  const g=ctx.createLinearGradient(0,0,0,H);
-  if(day){g.addColorStop(0,'#2c5d8f');g.addColorStop(.75,'#6f9fc4')}else{g.addColorStop(0,'#0c1424');g.addColorStop(.75,'#2a3b5c')}
+  const dt=Math.min(.1,t-(lastScene||t));lastScene=t;
+  const h=new Date().getHours(),day=WX.day!=null?WX.day:(h>=7&&h<17),c=WX.code;
+  const rain=isRain(c),snow=isSnow(c),grey=c===3||rain||snow||isFog(c);
+  const sky=day?(snow?['#7d8a99','#c4ccd6']:rain?['#3d4856','#6f7b88']:grey?['#55677a','#9aaab9']:['#2c5d8f','#7fb0d6'])
+                :(grey?['#111823','#2b3442']:['#0c1424','#2a3b5c']);
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,sky[0]);g.addColorStop(.75,sky[1]);
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-  if(!day){for(const s of stars){ctx.globalAlpha=.35+.35*Math.sin(t*1.3+s[3]);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s[0]*W,s[1]*H,s[2],0,7);ctx.fill()}ctx.globalAlpha=1}
+  if(!day&&c<=2){for(const s of stars){ctx.globalAlpha=(.35+.35*Math.sin(t*1.3+s[3]))*(c===0?1:.5);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s[0]*W,s[1]*H,s[2],0,7);ctx.fill()}ctx.globalAlpha=1}
+  // słońce lub księżyc
+  if(c<=2){
+    const sx=W*.62,sy=H*.3,r=H*.075;
+    if(day){
+      const gl=ctx.createRadialGradient(sx,sy,r*.5,sx,sy,r*3.2);gl.addColorStop(0,'rgba(255,230,140,.55)');gl.addColorStop(1,'rgba(255,230,140,0)');
+      ctx.fillStyle=gl;ctx.beginPath();ctx.arc(sx,sy,r*3.2,0,7);ctx.fill();
+      ctx.strokeStyle='rgba(255,214,90,.8)';ctx.lineWidth=r*.12;ctx.lineCap='round';
+      for(let i=0;i<12;i++){const a=i*Math.PI/6+t*.15;ctx.beginPath();ctx.moveTo(sx+Math.cos(a)*r*1.3,sy+Math.sin(a)*r*1.3);ctx.lineTo(sx+Math.cos(a)*r*(1.6+.1*Math.sin(t*2+i)),sy+Math.sin(a)*r*(1.6+.1*Math.sin(t*2+i)));ctx.stroke()}
+      ctx.fillStyle='#ffd54a';ctx.beginPath();ctx.arc(sx,sy,r,0,7);ctx.fill();
+    } else {
+      ctx.fillStyle='#f3e9c6';ctx.beginPath();ctx.arc(sx,sy,r,0,7);ctx.fill();
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx+r*.45,sy-r*.25,r*.85,0,7);ctx.fill();
+    }
+  }
+  // chmury
+  const n=cloudCount(c),cc=rain?(day?'rgba(90,100,115,.92)':'rgba(55,62,75,.92)'):snow?'rgba(225,230,238,.9)':day?'rgba(250,252,255,.9)':'rgba(120,130,150,.6)';
+  for(let i=0;i<n;i++){const k=clouds[i];k.x+=k.v*dt;if(k.x>1.15)k.x=-.3;cloud(k.x*W,k.y*H,H*.055*k.k,cc)}
+  if(isFog(c)){for(let i=0;i<4;i++){ctx.fillStyle='rgba(220,225,232,.18)';ctx.fillRect(0,H*(.45+i*.12)+Math.sin(t*.3+i)*8,W,H*.08)}}
+  // ziemia (biała przy śniegu)
   const gy=groundY();
-  ctx.fillStyle=day?'#4f7d55':'#24392c';
+  ctx.fillStyle=snow?'#dfe6ee':day?'#4f7d55':'#24392c';
   ctx.beginPath();ctx.moveTo(0,gy-H*.06);ctx.quadraticCurveTo(W*.35,gy-H*.13,W*.7,gy-H*.05);ctx.quadraticCurveTo(W*.9,gy-H*.02,W,gy-H*.07);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
-  ctx.fillStyle=day?'#5f9464':'#2e4a37';ctx.fillRect(0,gy,W,H-gy);
-  ctx.strokeStyle=day?'#6fa874':'#3a5c44';ctx.lineWidth=2;ctx.lineCap='round';
-  for(let x=8;x<W;x+=23){const k=Math.sin(x*.37)*3;ctx.beginPath();ctx.moveTo(x,gy+2);ctx.lineTo(x-3,gy-6-k);ctx.moveTo(x+4,gy+2);ctx.lineTo(x+6,gy-4+k);ctx.stroke()}
+  ctx.fillStyle=snow?'#eef2f6':day?'#5f9464':'#2e4a37';ctx.fillRect(0,gy,W,H-gy);
+  if(!snow){ctx.strokeStyle=day?'#6fa874':'#3a5c44';ctx.lineWidth=2;ctx.lineCap='round';
+    for(let x=8;x<W;x+=23){const k=Math.sin(x*.37)*3;ctx.beginPath();ctx.moveTo(x,gy+2);ctx.lineTo(x-3,gy-6-k);ctx.moveTo(x+4,gy+2);ctx.lineTo(x+6,gy-4+k);ctx.stroke()}}
+  // błysk burzy
+  if(c>=95){if(Math.random()<dt*.15)flash=1;if(flash>0){ctx.fillStyle=`rgba(255,255,255,${flash*.5})`;ctx.fillRect(0,0,W,H);flash=Math.max(0,flash-dt*3)}}
+}
+/* opady rysowane na wierzchu (po psie/budzie) */
+function drawPrecip(t){
+  const c=WX.code,rain=isRain(c),snow=isSnow(c);if(!rain&&!snow)return;
+  const dt=.022;
+  if(rain){ctx.strokeStyle='rgba(190,210,235,.55)';ctx.lineWidth=1.4;ctx.beginPath();
+    for(const d of drops){d.y+=d.v*dt*1.6;if(d.y>1){d.y=-.05;d.x=Math.random()}const x=d.x*W,y=d.y*H;ctx.moveTo(x,y);ctx.lineTo(x-3,y+H*.045)}ctx.stroke()}
+  else{ctx.fillStyle='rgba(255,255,255,.9)';
+    for(let i=0;i<100;i++){const d=drops[i];d.y+=d.v*dt*.22;if(d.y>1){d.y=-.02;d.x=Math.random()}ctx.beginPath();ctx.arc(d.x*W+Math.sin(t*1.5+d.ph)*8,d.y*H,1.5+d.v*1.4,0,7);ctx.fill()}}
+}
+/* buda z jamnikiem – przy deszczu i śniegu */
+let shelter=0,kennelSleep=false,lookT=0,look=0;
+const kennelX=()=>W*.6;
+function drawKennel(t){
+  const s=scl()*1.15,gy=groundY(),snow=isSnow(WX.code);
+  ctx.save();ctx.translate(kennelX(),gy);ctx.scale(s,s);
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(0,2,105,8,0,0,7);ctx.fill();
+  // ściany z desek
+  ctx.fillStyle='#a8693a';ctx.fillRect(-82,-118,164,118);
+  ctx.strokeStyle='#8a5428';ctx.lineWidth=2;for(let y=-100;y<0;y+=18){ctx.beginPath();ctx.moveTo(-82,y);ctx.lineTo(82,y);ctx.stroke()}
+  // otwór
+  ctx.fillStyle='#1b120c';ctx.beginPath();ctx.moveTo(-40,0);ctx.lineTo(-40,-62);ctx.arc(0,-62,40,Math.PI,0);ctx.lineTo(40,0);ctx.closePath();ctx.fill();
+  // jamnik w drzwiach (widok z przodu)
+  const sl=kennelSleep,tilt=sl?0:Math.sin(t*.9)*.08,bob=sl?8+Math.sin(t*1.6)*1.5:Math.sin(t*1.3)*1.2;
+  lookT-=.022;if(lookT<0){look=sl?0:[-1,0,0,1][Math.floor(Math.random()*4)];lookT=1.5+Math.random()*2.5}
+  ctx.fillStyle='#0d0e12';ctx.beginPath();ctx.roundRect(-26,-46,52,46,14);ctx.fill();
+  ctx.save();ctx.translate(0,-62+bob);ctx.rotate(tilt);
+  const ear=Math.sin(t*1.1)*.05;
+  ctx.fillStyle='#08090b';
+  ctx.save();ctx.translate(-20,-6);ctx.rotate(.22+ear);ctx.beginPath();ctx.ellipse(-4,22,11,27,0,0,7);ctx.fill();ctx.restore();
+  ctx.save();ctx.translate(20,-6);ctx.rotate(-.22-ear);ctx.beginPath();ctx.ellipse(4,22,11,27,0,0,7);ctx.fill();ctx.restore();
+  const hg=ctx.createLinearGradient(0,-30,0,30);hg.addColorStop(0,'#3b404b');hg.addColorStop(.35,'#121318');hg.addColorStop(1,'#07080a');
+  ctx.fillStyle=hg;ctx.beginPath();ctx.ellipse(0,-6,23,22,0,0,7);ctx.fill();
+  ctx.fillStyle='#b8652b';ctx.beginPath();ctx.ellipse(-10,14,7,9,.3,0,7);ctx.ellipse(10,14,7,9,-.3,0,7);ctx.fill();
+  ctx.fillStyle='#0b0c0f';ctx.beginPath();ctx.moveTo(-11,0);ctx.bezierCurveTo(-12,14,-9,30,0,33);ctx.bezierCurveTo(9,30,12,14,11,0);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(0,30,8,6,0,0,7);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(-2,28,3,1.5,0,0,7);ctx.fill();
+  ctx.fillStyle='#b8652b';ctx.beginPath();ctx.ellipse(-11,-17,3.6,2.6,0,0,7);ctx.ellipse(11,-17,3.6,2.6,0,0,7);ctx.fill();
+  const bl=(t%4.3)<.12;
+  for(const ex of [-11,11]){
+    if(sl||bl){ctx.strokeStyle='#8a8f99';ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(ex,-7,4.5,.2,Math.PI-.2);ctx.stroke()}
+    else{ctx.fillStyle='#5a2e12';ctx.beginPath();ctx.ellipse(ex,-7,6,6.4,0,0,7);ctx.fill();
+      ctx.fillStyle='#160a04';ctx.beginPath();ctx.ellipse(ex+look*1.6,-7,4,4.4,0,0,7);ctx.fill();
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(ex+look*1.6+1.6,-9,1.5,0,7);ctx.fill()}
+  }
+  ctx.restore();
+  // łapki
+  ctx.fillStyle='#b8652b';ctx.beginPath();ctx.ellipse(-15,-5,10,6,0,0,7);ctx.ellipse(15,-5,10,6,0,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=1;for(const px of [-15,15]){ctx.beginPath();ctx.moveTo(px-3,-9);ctx.lineTo(px-3,-2);ctx.moveTo(px+3,-9);ctx.lineTo(px+3,-2);ctx.stroke()}
+  // dach
+  ctx.fillStyle='#7a2e2a';ctx.beginPath();ctx.moveTo(-104,-108);ctx.lineTo(0,-190);ctx.lineTo(104,-108);ctx.lineTo(92,-100);ctx.lineTo(0,-172);ctx.lineTo(-92,-100);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#a8693a';ctx.beginPath();ctx.moveTo(-82,-118);ctx.lineTo(0,-172);ctx.lineTo(82,-118);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#5c211e';ctx.fillRect(-14,-150,28,18);ctx.fillStyle='#f1e3c8';ctx.font='bold 11px system-ui,sans-serif';ctx.textAlign='center';ctx.fillText('J',0,-137);ctx.textAlign='start';
+  if(snow){ctx.fillStyle='#f4f7fa';ctx.beginPath();ctx.moveTo(-106,-106);ctx.lineTo(0,-193);ctx.lineTo(106,-106);ctx.quadraticCurveTo(60,-130,0,-180);ctx.quadraticCurveTo(-60,-130,-106,-106);ctx.fill()}
+  if(sl){ctx.fillStyle='#e9eef7';for(let i=0;i<3;i++){const k=((t*.45)+i/3)%1;ctx.globalAlpha=Math.sin(k*Math.PI)*.9;ctx.font=`600 ${12+k*12}px system-ui,sans-serif`;ctx.fillText('z',30+k*26,-110-k*50)}ctx.globalAlpha=1}
+  ctx.restore();
 }
 const groundY=()=>H*.88, scl=()=>Math.min(H*.0021,W*.0016);
 
@@ -351,6 +447,7 @@ function pose(t){
 }
 cv.addEventListener('pointerdown',e=>{
   const s=scl(),gy=groundY();
+  if(shelter>.5){const k=scl()*1.15;if(Math.abs(e.clientX-kennelX())<110*k&&e.clientY>gy-195*k&&e.clientY<gy+15*k)kennelSleep=!kennelSleep;return}
   if(Math.abs(e.clientX-dog.x)<130*s&&e.clientY>gy-(160+70)*s&&e.clientY<gy+25*s){
     dog.target=dog.target?0:1;
     if(!dog.target){go('wag');dog.v=0}
@@ -365,13 +462,16 @@ function frame(now){
   const t=now/1000;update(step);drawScene(t);
   const s=scl(),gy=groundY();
   for(const d of dust){const a=1-d.life/d.max;ctx.fillStyle=`rgba(200,190,170,${.35*a})`;ctx.beginPath();ctx.arc(d.x,d.y,d.r*(1+d.life*2)*s/1.3,0,7);ctx.fill()}
+  const wet=isRain(WX.code)||isSnow(WX.code);shelter+=((wet?1:0)-shelter)*Math.min(1,step*3);
+  if(shelter>.02){ctx.save();ctx.globalAlpha=shelter;drawKennel(t);ctx.restore()}
   const p=pose(t);
-  ctx.save();ctx.translate(dog.x,gy);
+  ctx.save();ctx.globalAlpha=1-shelter;ctx.translate(dog.x,gy);
   const sh=1-Math.min(.6,p.lift/110);
   ctx.fillStyle=`rgba(0,0,0,${.32*sh})`;ctx.beginPath();ctx.ellipse(0,2*s,100*s*sh,8*s*sh,0,0,7);ctx.fill();
-  if(dog.sleep<.98){ctx.save();ctx.globalAlpha=1-dog.sleep;ctx.scale(dog.face*s*(1-dog.sleep*.2),s);drawDog(p,t);ctx.restore()}
-  if(dog.sleep>.02){ctx.save();ctx.globalAlpha=dog.sleep;ctx.scale(dog.dir*s,s);drawCurled(t);ctx.restore()}
+  if(dog.sleep<.98){ctx.save();ctx.globalAlpha=(1-dog.sleep)*(1-shelter);ctx.scale(dog.face*s*(1-dog.sleep*.2),s);drawDog(p,t);ctx.restore()}
+  if(dog.sleep>.02){ctx.save();ctx.globalAlpha=dog.sleep*(1-shelter);ctx.scale(dog.dir*s,s);drawCurled(t);ctx.restore()}
   ctx.restore();
+  drawPrecip(t);
 }
 requestAnimationFrame(frame);
 }
