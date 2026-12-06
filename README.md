@@ -1,0 +1,36 @@
+# Jamnik na tylnym ekranie (Xiaomi 18 Pro / Pro Max)
+
+Animowany czarny jamnik (chodzi, biega, węszy, macha ogonem, podskakuje; po dotknięciu zwija się w precel i śpi, kolejne dotknięcie go budzi), nad nim duża godzina, pod nią data z dniem tygodnia, w prawym górnym rogu ikona pogody i temperatura w °C dla bieżącej lokalizacji (Open-Meteo, bez klucza API).
+
+## Budowanie
+1. Otwórz folder w Android Studio (File → Open), pozwól mu pobrać Gradle i SDK.
+2. Podłącz telefon z włączonym debugowaniem USB (Ustawienia → O telefonie → 7× „Wersja HyperOS”, potem Opcje programisty → Debugowanie USB).
+3. Run ▶. Przy pierwszym starcie zezwól na lokalizację.
+
+## Działanie w tle
+Aplikacja uruchamia usługę `JamnikService`, która działa cały czas (stałe, ciche powiadomienie z przyciskiem „Wyłącz”):
+- gdy tylny ekran się włącza (także po odblokowaniu), usługa kładzie na nim jamnika jako okno nakładki,
+- gdy ekran gaśnie, jamnik jest usuwany, więc animacja nie zużywa baterii,
+- po restarcie telefonu usługa startuje sama (o ile jamnik nie został wyłączony),
+- ostatnia pogoda jest zapamiętywana i pokazuje się od razu po włączeniu ekranu.
+
+### Pierwsze uruchomienie – ekran konfiguracji prowadzi przez 3 kroki
+1. Lokalizacja (pogoda).
+2. Powiadomienia (bez nich Android nie pozwoli usłudze działać w tle).
+3. „Wyświetlanie nad innymi aplikacjami”.
+
+### Na Xiaomi koniecznie także (przyciski na ekranie konfiguracji)
+- **Bez ograniczeń baterii**,
+- **Autostart** oraz **Wyświetlanie wyskakujących okien podczas działania w tle** (Uprawnienia Xiaomi),
+- opcjonalnie lokalizacja „Zezwalaj zawsze” – wtedy pogoda odświeża się także, gdy aplikacja nie jest na wierzchu,
+- w ostatnich aplikacjach można przypiąć kartę „Jamnik” (kłódka), żeby HyperOS jej nie zamykał.
+
+Awaryjnie, jeśli tylny ekran nie przyjmuje nakładki, przez ADB:
+```
+adb shell dumpsys display | grep mDisplayId
+adb shell am start --display <ID> -n pl.jamnik.reardisplay/.DogActivity
+```
+
+## Dostosowanie
+- `assets/jamnik.html` – cała animacja i wygląd (działa też w zwykłej przeglądarce).
+- Zmienna CSS `--cam-left` przesuwa godzinę w prawo, gdyby zasłaniała ją wyspa aparatów.
