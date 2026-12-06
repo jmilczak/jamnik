@@ -33,7 +33,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
             addView(status)
             addView(stepBtn)
-            addView(btn("Wyłącz jamnika") { setEnabled(false); JamnikService.stop(this@MainActivity); later(::update) })
+            addView(btn("Wyłącz jamnika") { setDogEnabled(false); JamnikService.stop(this@MainActivity); later(::update) })
             addView(btn("Podgląd na tym ekranie") {
                 startActivity(Intent(this@MainActivity, DogActivity::class.java))
             })
@@ -55,8 +55,8 @@ class MainActivity : Activity() {
     private fun later(f: () -> Unit) = window.decorView.postDelayed({ f() }, 400)
 
     private val cfg get() = getSharedPreferences("cfg", MODE_PRIVATE)
-    private fun isEnabled() = cfg.getBoolean("enabled", true)
-    private fun setEnabled(v: Boolean) = cfg.edit().putBoolean("enabled", v).apply()
+    private fun isDogEnabled() = cfg.getBoolean("enabled", true)
+    private fun setDogEnabled(v: Boolean) = cfg.edit().putBoolean("enabled", v).apply()
 
     private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
@@ -89,17 +89,17 @@ class MainActivity : Activity() {
                 }
             }
             else -> {
-                if (isEnabled() && !JamnikService.running) JamnikService.start(this)
-                if (isEnabled()) {
+                if (isDogEnabled() && !JamnikService.running) JamnikService.start(this)
+                if (isDogEnabled()) {
                     info.append("Jamnik działa w tle ✓\nGaśnie razem z ekranem i wraca po jego włączeniu.")
                     stepBtn.text = "Uruchom ponownie"
                     stepBtn.setOnClickListener {
-                        JamnikService.stop(this); later { setEnabled(true); JamnikService.start(this); update() }
+                        JamnikService.stop(this); later { setDogEnabled(true); JamnikService.start(this); update() }
                     }
                 } else {
                     info.append("Jamnik jest wyłączony.")
                     stepBtn.text = "Włącz jamnika"
-                    stepBtn.setOnClickListener { setEnabled(true); JamnikService.start(this); later(::update) }
+                    stepBtn.setOnClickListener { setDogEnabled(true); JamnikService.start(this); later(::update) }
                 }
             }
         }
