@@ -8,15 +8,15 @@ import android.view.Display
 object Displays {
     fun rear(context: Context): Display? {
         val dm = context.getSystemService(DisplayManager::class.java)
-        val list = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_ALL_INCLUDING_DISABLED)
+        val others = dm.displays.filter { it.displayId != Display.DEFAULT_DISPLAY }
+        // najpierw wyświetlacz oznaczony jako „presentation”, potem dowolny inny niż główny
+        val pres = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
             .filter { it.displayId != Display.DEFAULT_DISPLAY }
-            .ifEmpty { dm.displays.filter { it.displayId != Display.DEFAULT_DISPLAY } }
-        return list.firstOrNull()
+        return pres.firstOrNull() ?: others.firstOrNull()
     }
 
     fun describe(context: Context): String =
-        context.getSystemService(DisplayManager::class.java)
-            .getDisplays(DisplayManager.DISPLAY_CATEGORY_ALL_INCLUDING_DISABLED)
+        context.getSystemService(DisplayManager::class.java).displays
             .joinToString("\n") { "#${it.displayId} ${it.name} – ${stateName(it.state)}" }
 
     fun stateName(s: Int) = when (s) {
