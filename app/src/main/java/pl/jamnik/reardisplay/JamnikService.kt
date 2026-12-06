@@ -36,6 +36,10 @@ class JamnikService : Service() {
         private const val CHANNEL = "jamnik"
         @Volatile var running = false
         @Volatile var lastResult = "jeszcze nie próbowano"
+        /** Użytkownik sam przeszedł na ekran Xiaomi – nie wracamy do następnego wybudzenia. */
+        @Volatile var userLeft = false
+        /** Jamnik zniknął szybko (przykrył go ekran Xiaomi) – spróbuj ponownie. */
+        var onCovered: (() -> Unit)? = null
         fun start(ctx: Context) =
             ctx.startForegroundService(Intent(ctx, JamnikService::class.java))
         fun show(ctx: Context) =
@@ -56,7 +60,8 @@ class JamnikService : Service() {
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            if (i.action == Intent.ACTION_SCREEN_OFF) detach()
+            if (i.action == Intent.ACTION_SCREEN_OFF) { detach(); userLeft = false; wasOn = false; covered = 0 }
+            if (i.action == Intent.ACTION_USER_PRESENT) ensure(force = true)
             // Ekran tylny czasem włącza się chwilę po zdarzeniu – sprawdzamy kilka razy
             scheduleRefresh(300); main.postDelayed({ refresh() }, 1200)
         }
@@ -80,16 +85,21 @@ class JamnikService : Service() {
             addAction(Intent.ACTION_USER_PRESENT)
         })
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, main)
+        // najwyżej 3 ponowienia na jedno wybudzenie – bez niekończącej się „walki”
+        onCovered = { main.post { if (covered++ < 3) ensure(force = true) } }
         refresh()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_SHOW) {
-            Displays.rear(this)?.let { lastLaunch = System.currentTimeMillis(); showOnRear(it) }
+            userLeft = false
+            Displays.rear(this)?.let { showOnRear(it) }
             return START_STICKY
         }
         if (intent?.action == ACTION_STOP) {
             getSharedPreferences("cfg", MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+            // oddaj tylny ekran Xiaomi
+            if (Rear.ready()) io.execute { Displays.rear(this)?.let { Rear.restoreXiaomi(it.displayId) } }
             stopSelf(); return START_NOT_STICKY
         }
         getSharedPreferences("cfg", MODE_PRIVATE).edit().putBoolean("enabled", true).apply()
@@ -99,6 +109,7 @@ class JamnikService : Service() {
 
     override fun onDestroy() {
         running = false
+        onCovered = null
         detach()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
@@ -106,31 +117,57 @@ class JamnikService : Service() {
         super.onDestroy()
     }
 
-    private var lastLaunch = 0L
     private var wasOn = false
+    private var lastBurst = 0L
+    private var covered = 0
+    private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     /**
-     * Jamnik startuje TYLKO w chwili włączenia tylnego ekranu (dwie próby: po 0,4 s i 1,6 s,
-     * bo ekran Xiaomi zwykle pojawia się chwilę po wybudzeniu). Jeśli potem przesuniesz
-     * na ekran Xiaomi, jamnik nie wraca na siłę aż do następnego włączenia – koniec „walki”.
+     * Pilnuje, żeby po włączeniu/wybudzeniu tylnego ekranu był na nim jamnik.
+     * Seria prób (0,3 / 1 / 2 / 3,5 / 5 s) kończy się, gdy jamnik jest widoczny.
+     * Jeśli sam przesuniesz na ekran Xiaomi (jamnik był już widoczny dłużej), nie wraca
+     * na siłę – aż do następnego zgaszenia i włączenia ekranu.
      */
     private fun refresh() {
         val rear = Displays.rear(this)
         if (rear == null) { lastResult = "system nie udostępnia tylnego ekranu aplikacjom"; detach(); return }
         val on = rear.state == Display.STATE_ON
-        val wokeUp = on && !wasOn
-        wasOn = on
-        if (!on) { detach(); return }
-        if (!wokeUp) return
-        for (delay in longArrayOf(400, 1600)) main.postDelayed({
+        if (!on) { if (wasOn) userLeft = false; wasOn = false; detach(); return }
+        val wokeUp = !wasOn; wasOn = true
+        if (wokeUp) { userLeft = false; covered = 0 }
+        ensure(force = wokeUp)
+    }
+
+    private fun ensure(force: Boolean) {
+        if (userLeft || !enabled()) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastBurst < 6000) return
+        lastBurst = now
+        for (delay in longArrayOf(300, 1000, 2000, 3500, 5000)) main.postDelayed({
             val d = Displays.rear(this) ?: return@postDelayed
-            if (d.state == Display.STATE_ON && DogActivity.visibleOn != d.displayId && dog == null) {
-                lastLaunch = System.currentTimeMillis(); showOnRear(d)
-            }
+            if (userLeft || d.state != Display.STATE_ON || DogActivity.visibleOn == d.displayId || dog != null) return@postDelayed
+            showOnRear(d)
         }, delay)
     }
 
+    private fun enabled() = getSharedPreferences("cfg", MODE_PRIVATE).getBoolean("enabled", true)
+    private fun hideXiaomiOpt() = getSharedPreferences("cfg", MODE_PRIVATE).getBoolean("hideXiaomi", true)
+
     fun showOnRear(rear: Display) {
+        val id = rear.displayId
+        if (Rear.ready()) {
+            // Z Shizuku: (opcjonalnie) usuń ekran Xiaomi, wybudź tylny ekran, uruchom jamnika
+            io.execute {
+                if (hideXiaomiOpt()) Rear.hideXiaomi()
+                Rear.wake(id)
+                val r = Rear.startDog(packageName, id)
+                lastResult = if (r == "ok") "Shizuku: wysłano jamnika na #$id" else "Shizuku: $r"
+                if (r != "ok") main.post { startDirect(rear) }
+            }
+        } else startDirect(rear)
+    }
+
+    private fun startDirect(rear: Display) {
         try {
             val opts = ActivityOptions.makeBasic().setLaunchDisplayId(rear.displayId)
             startActivity(
@@ -139,7 +176,7 @@ class JamnikService : Service() {
                     .putExtra(DogActivity.EXTRA_REAR, rear.displayId),
                 opts.toBundle()
             )
-            lastResult = "wysłano jamnika na #${rear.displayId} ${rear.name}"
+            lastResult = "wysłano jamnika na #${rear.displayId} (bez Shizuku)"
         } catch (e: Exception) {
             lastResult = "start na tylnym ekranie odrzucony (${e.javaClass.simpleName}) – próbuję nakładki"
             attach(rear)

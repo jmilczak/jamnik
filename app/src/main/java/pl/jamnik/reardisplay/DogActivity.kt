@@ -19,6 +19,7 @@ class DogActivity : Activity() {
     }
 
     private lateinit var dog: DogView
+    private var shownAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +43,7 @@ class DogActivity : Activity() {
         super.onStart()
         if (!::dog.isInitialized) return
         visibleOn = display?.displayId ?: 0
+        shownAt = System.currentTimeMillis()
         if (visibleOn != Display.DEFAULT_DISPLAY) JamnikService.lastResult = "jamnik widoczny na tylnym ekranie #$visibleOn ✓"
         dog.onResume(); dog.resumeTimers()
     }
@@ -49,7 +51,14 @@ class DogActivity : Activity() {
     override fun onStop() {
         // ekran zgasł albo inna karta przykryła jamnika – zatrzymujemy animację (oszczędność baterii)
         if (::dog.isInitialized) { dog.onPause(); dog.pauseTimers() }
+        val wasRear = visibleOn > 0
         visibleOn = -1
+        if (wasRear) {
+            val shownFor = System.currentTimeMillis() - shownAt
+            val pm = getSystemService(android.os.PowerManager::class.java)
+            if (shownFor < 2500 || !pm.isInteractive) JamnikService.onCovered?.invoke()   // przykrył go ekran Xiaomi
+            else JamnikService.userLeft = true                                             // sam przesunąłeś
+        }
         super.onStop()
     }
 

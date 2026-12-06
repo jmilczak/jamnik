@@ -14,6 +14,13 @@ HyperOS blokuje zwykłe aplikacje na tylnym wyświetlaczu, ale wpuszcza aktywno�
 gdy tylny ekran się włącza. Pomysł zaczerpnięty z otwartych projektów dla Xiaomi 17/18 Pro
 (np. github.com/Hogiebear7/system-rear).
 
+## Shizuku (zalecane)
+Bez Shizuku launcher tylnego ekranu Xiaomi często przykrywa jamnika zaraz po wybudzeniu.
+Z Shizuku aplikacja uruchamia jamnika poleceniem `am start --display 1` i (opcjonalnie)
+zatrzymuje launcher Xiaomi (`am force-stop com.xiaomi.subscreencenter`), a po wyłączeniu
+jamnika przywraca go. Shizuku: Sklep Play → „Shizuku”, uruchomienie przez Debugowanie
+bezprzewodowe (po każdym restarcie telefonu).
+
 ## Działanie w tle
 Aplikacja uruchamia usługę `JamnikService`, która działa cały czas bez widocznego powiadomienia (włączanie i wyłączanie – z ikony aplikacji):
 - gdy tylny ekran się włącza (także po odblokowaniu), usługa kładzie na nim jamnika jako okno nakładki,

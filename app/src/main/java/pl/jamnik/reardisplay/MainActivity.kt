@@ -22,11 +22,17 @@ class MainActivity : Activity() {
 
     private lateinit var status: TextView
     private lateinit var stepBtn: Button
+    private lateinit var shizukuInfo: TextView
+    private lateinit var hideBtn: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         status = TextView(this).apply { textSize = 15f; setPadding(48, 48, 48, 24) }
         stepBtn = Button(this)
+        shizukuInfo = TextView(this).apply { textSize = 15f; setPadding(48, 32, 48, 8) }
+        hideBtn = Button(this).apply {
+            setOnClickListener { cfg.edit().putBoolean("hideXiaomi", !cfg.getBoolean("hideXiaomi", true)).apply(); update() }
+        }
         fun btn(t: String, f: () -> Unit) = Button(this).apply { text = t; setOnClickListener { f() } }
 
         val title = TextView(this).apply {
@@ -40,6 +46,12 @@ class MainActivity : Activity() {
             addView(title)
             addView(status)
             addView(stepBtn)
+            addView(shizukuInfo)
+            addView(btn("1. Pobierz Shizuku (Sklep Play)") {
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api"))) } catch (_: Exception) {}
+            })
+            addView(btn("2. Połącz jamnika z Shizuku") { Rear.requestPermission(); later(::update) })
+            addView(hideBtn)
             addView(btn("Pokaż jamnika na tylnym ekranie teraz") {
                 setDogEnabled(true); JamnikService.show(this@MainActivity); later(::update)
             })
@@ -123,6 +135,12 @@ class MainActivity : Activity() {
         if (!pm.isIgnoringBatteryOptimizations(packageName))
             info.append("\n\nZalecane: „Bez ograniczeń baterii” i Autostart – inaczej HyperOS może po czasie zamknąć jamnika.")
         status.text = info
+        shizukuInfo.text = "Shizuku (zalecane – jamnik wygrywa z ekranem Xiaomi): " + when {
+            Rear.ready() -> "połączone ✓"
+            Rear.installed() -> "działa, ale jamnik nie ma jeszcze zgody – stuknij 2."
+            else -> "nie działa – zainstaluj i uruchom Shizuku (Debugowanie bezprzewodowe → Start)"
+        }
+        hideBtn.text = if (cfg.getBoolean("hideXiaomi", true)) "Ukrywanie ekranu Xiaomi: WŁĄCZONE (Shizuku)" else "Ukrywanie ekranu Xiaomi: WYŁĄCZONE"
     }
 
     private fun askBattery() {
