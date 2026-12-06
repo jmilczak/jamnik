@@ -16,8 +16,18 @@ android {
         versionCode = build
         versionName = "1.$build"
     }
+    // Stały klucz podpisu – dzięki niemu każda nowa wersja instaluje się na poprzednią
+    signingConfigs {
+        create("jamnik") {
+            storeFile = file("jamnik.keystore")
+            storePassword = "jamnik123"
+            keyAlias = "jamnik"
+            keyPassword = "jamnik123"
+        }
+    }
     buildTypes {
-        release { isMinifyEnabled = false }
+        getByName("debug") { signingConfig = signingConfigs.getByName("jamnik") }
+        release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("jamnik") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
