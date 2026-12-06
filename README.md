@@ -8,16 +8,17 @@ Animowany czarny jamnik (chodzi, biega, węszy, macha ogonem, podskakuje; po dot
 3. Run ▶. Przy pierwszym starcie zezwól na lokalizację.
 
 ## Działanie w tle
-Aplikacja uruchamia usługę `JamnikService`, która działa cały czas (stałe, ciche powiadomienie z przyciskiem „Wyłącz”):
+Aplikacja uruchamia usługę `JamnikService`, która działa cały czas bez widocznego powiadomienia (włączanie i wyłączanie – z ikony aplikacji):
 - gdy tylny ekran się włącza (także po odblokowaniu), usługa kładzie na nim jamnika jako okno nakładki,
 - gdy ekran gaśnie, jamnik jest usuwany, więc animacja nie zużywa baterii,
 - po restarcie telefonu usługa startuje sama (o ile jamnik nie został wyłączony),
 - ostatnia pogoda jest zapamiętywana i pokazuje się od razu po włączeniu ekranu.
 
-### Pierwsze uruchomienie – ekran konfiguracji prowadzi przez 3 kroki
+### Pierwsze uruchomienie – ekran konfiguracji prowadzi przez 2 kroki
 1. Lokalizacja (pogoda).
-2. Powiadomienia (bez nich Android nie pozwoli usłudze działać w tle).
-3. „Wyświetlanie nad innymi aplikacjami”.
+2. „Wyświetlanie nad innymi aplikacjami”.
+
+Aplikacja nie prosi o zgodę na powiadomienia, więc stałe powiadomienie usługi nie pojawia się na pasku. Jeśli zgoda była wcześniej udzielona, przycisk „Ukryj powiadomienie jamnika” otwiera ustawienia, w których można je wyłączyć.
 
 ### Na Xiaomi koniecznie także (przyciski na ekranie konfiguracji)
 - **Bez ograniczeń baterii**,

@@ -48,6 +48,10 @@ class MainActivity : Activity() {
             addView(btn("Pogoda w tle: lokalizacja „zawsze”") {
                 requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 3)
             })
+            addView(btn("Ukryj powiadomienie jamnika") {
+                startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            })
             addView(btn("Bez ograniczeń baterii") { askBattery() })
             addView(btn("Uprawnienia Xiaomi (autostart, okna w tle)") { openXiaomiPerms() })
         }
@@ -76,27 +80,20 @@ class MainActivity : Activity() {
 
     private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
-    /** Krok po kroku: lokalizacja → powiadomienia → nakładka → start usługi. */
+    /** Krok po kroku: lokalizacja → nakładka → start usługi (bez powiadomień). */
     private fun update() {
         val info = StringBuilder("Wyświetlacze:\n${Displays.describe(this)}\n\n")
         when {
             !has(Manifest.permission.ACCESS_COARSE_LOCATION) -> {
-                info.append("Krok 1/3: zezwól na lokalizację (pogoda).")
+                info.append("Krok 1/2: zezwól na lokalizację (pogoda).")
                 stepBtn.text = "Zezwól na lokalizację"
                 stepBtn.setOnClickListener {
                     requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,
                         Manifest.permission.ACCESS_FINE_LOCATION), 1)
                 }
             }
-            Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS) -> {
-                info.append("Krok 2/3: zezwól na powiadomienia (wymagane, by usługa działała w tle).")
-                stepBtn.text = "Zezwól na powiadomienia"
-                stepBtn.setOnClickListener {
-                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
-                }
-            }
             !Settings.canDrawOverlays(this) -> {
-                info.append("Krok 3/3: włącz „Wyświetlanie nad innymi aplikacjami”. " +
+                info.append("Krok 2/2: włącz „Wyświetlanie nad innymi aplikacjami”. " +
                     "Dzięki temu jamnik może stale być na tylnym ekranie.")
                 stepBtn.text = "Otwórz ustawienie nakładki"
                 stepBtn.setOnClickListener {
