@@ -160,7 +160,7 @@ class JamnikService : Service() {
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 title = "Jamnik"
             }
-            val v = DogView(wctx)
+            val v = DogView(wctx, rear = true)
             manager.addView(v, lp)
             dog = v; wm = manager; shownOn = display.displayId
             lastResult = "jamnik na #${display.displayId} ${display.name}"

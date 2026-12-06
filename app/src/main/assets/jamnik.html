@@ -15,12 +15,12 @@ html,body{margin:0;height:100%;background:#0f1726;overflow:hidden;-webkit-user-s
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #scene{position:fixed;inset:0;width:100%;height:100%;display:block}
 .hud{position:fixed;inset:0;pointer-events:none;padding:4.5vh 4.5vw 0 calc(4.5vw + var(--cam-left));color:#fff;font-family:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-shadow:0 2px 10px rgba(0,0,0,.35)}
-#time{font-size:min(23vh,15vw);font-weight:200;line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-#date{font-size:min(6.2vh,4.1vw);font-weight:400;opacity:.9;margin-top:1.2vh;white-space:nowrap}
+#time{font-size:min(20vh,11.5vw);font-weight:200;line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#date{font-size:min(5.6vh,3.4vw);font-weight:400;opacity:.9;margin-top:1.2vh;white-space:nowrap}
 #wx{position:absolute;top:4vh;right:4.5vw;display:flex;align-items:center;gap:1.2vw}
 #wxIcon{width:min(15vh,10vw);height:min(15vh,10vw)}
 #wxTemp{font-size:min(10vh,6.6vw);font-weight:300;font-variant-numeric:tabular-nums}
-#wxNote{position:absolute;top:calc(4.5vh + min(15vh,10vw));right:4.5vw;font-size:min(4.4vh,3vw);opacity:.85;white-space:nowrap;max-width:40vw;overflow:hidden;text-overflow:ellipsis}
+#wxNote{position:absolute;top:calc(4.5vh + min(15vh,10vw));right:4.5vw;font-size:min(4vh,2.7vw);opacity:.85;max-width:30vw;text-align:right;line-height:1.15}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400&display=swap" rel="stylesheet">
@@ -36,6 +36,10 @@ html,body{margin:0;height:100%;background:#0f1726;overflow:hidden;-webkit-user-s
 <script>
 {
 const cv=document.getElementById('scene'),ctx=cv.getContext('2d');
+// Tylny ekran Xiaomi 18 Pro Max: lewe ~30% zajmują dwa obiektywy aparatów
+const REAR=location.search.indexOf('rear=1')>=0||!window.AndroidBridge, PREVIEW=!window.AndroidBridge;
+const CAM=.30, camL=()=>REAR?W*CAM:0;
+document.documentElement.style.setProperty('--cam-left',REAR?'27vw':'0px');
 let W=0,H=0,dpr=1;
 function resize(){dpr=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
 addEventListener('resize',resize);resize();
@@ -115,7 +119,7 @@ function drawScene(t){
   if(!day&&c<=2){for(const s of stars){ctx.globalAlpha=(.35+.35*Math.sin(t*1.3+s[3]))*(c===0?1:.5);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s[0]*W,s[1]*H,s[2],0,7);ctx.fill()}ctx.globalAlpha=1}
   // słońce lub księżyc
   if(c<=2){
-    const sx=W*.62,sy=H*.3,r=H*.075;
+    const sx=camL()+(W-camL())*.45,sy=H*.32,r=H*.075;
     if(day){
       const gl=ctx.createRadialGradient(sx,sy,r*.5,sx,sy,r*3.2);gl.addColorStop(0,'rgba(255,230,140,.55)');gl.addColorStop(1,'rgba(255,230,140,0)');
       ctx.fillStyle=gl;ctx.beginPath();ctx.arc(sx,sy,r*3.2,0,7);ctx.fill();
@@ -152,7 +156,7 @@ function drawPrecip(t){
 }
 /* buda z jamnikiem – przy deszczu i śniegu */
 let shelter=0,kennelSleep=false,lookT=0,look=0;
-const kennelX=()=>W*.6;
+const kennelX=()=>camL()+(W-camL())*.55;
 function drawKennel(t){
   const s=scl()*1.15,gy=groundY(),snow=isSnow(WX.code);
   ctx.save();ctx.translate(kennelX(),gy);ctx.scale(s,s);
@@ -402,7 +406,7 @@ const lerp=(a,b,k)=>a+(b-a)*k;
 function puff(x,n,big){for(let i=0;i<n;i++)dust.push({x:x+(Math.random()-.5)*20*scl(),y:groundY()-2,vx:(Math.random()-.5)*40-dog.dir*30,vy:-15-Math.random()*25,r:(big?5:3)+Math.random()*3,life:0,max:.5+Math.random()*.4})}
 function update(dt){
   const s=scl();
-  if(!dog.started){dog.x=W*.45;dog.started=true}
+  if(!dog.started){dog.x=camL()+(W-camL())*.5;dog.started=true}
   dog.sleep+=(dog.target-dog.sleep)*Math.min(1,dt*5);
   dog.face=lerp(dog.face,dog.dir,Math.min(1,dt*14));
   dog.blinkT-=dt;if(dog.blinkT<0){dog.blink=1;dog.blinkT=2+Math.random()*3.5}dog.blink=Math.max(0,dog.blink-dt*7);
@@ -418,10 +422,10 @@ function update(dt){
   dog.x+=dog.v*s*dog.dir*dt;
   const g=GAITS[gaitFor(dog.v)];if(g.stride)dog.ph+=dt*dog.v*g.duty/g.stride;
   if(dog.v>200){dog.dustT-=dt;if(dog.dustT<0){dog.dustT=.09;puff(dog.x-dog.dir*55*s,2,false)}}
-  const mf=165*s,mb=125*s;
+  const mf=165*s,mb=125*s,L=camL();
   if(dog.dir>0&&dog.x>W-mf){dog.x=W-mf;dog.dir=-1;if(dog.v>150)puff(dog.x,5,true)}
-  if(dog.dir<0&&dog.x<mf){dog.x=mf;dog.dir=1;if(dog.v>150)puff(dog.x,5,true)}
-  dog.x=Math.max(mb,Math.min(W-mb,dog.x));
+  if(dog.dir<0&&dog.x<L+mf){dog.x=L+mf;dog.dir=1;if(dog.v>150)puff(dog.x,5,true)}
+  dog.x=Math.max(L+mb,Math.min(W-mb,dog.x));
   // sprężyste ucho
   const air=dog.state==='jump'?Math.sin(Math.PI*Math.min(1,dog.t/dog.dur)):0;
   const tgt=-.12-Math.min(1,dog.v/290)*.95-air*.7-dog.head*.5;
@@ -472,6 +476,7 @@ function frame(now){
   if(dog.sleep>.02){ctx.save();ctx.globalAlpha=dog.sleep*(1-shelter);ctx.scale(dog.dir*s,s);drawCurled(t);ctx.restore()}
   ctx.restore();
   drawPrecip(t);
+  if(PREVIEW&&REAR){ctx.fillStyle='#000';for(const cy of [.245,.75]){ctx.beginPath();ctx.arc(W*.15,H*cy,W*.1375,0,7);ctx.fill()}}  // makieta obiektywów w podglądzie
 }
 requestAnimationFrame(frame);
 }

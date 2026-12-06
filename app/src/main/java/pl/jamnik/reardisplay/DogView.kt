@@ -13,7 +13,7 @@ import android.webkit.WebView
  * Najpierw pokazuje zapamiętaną pogodę, potem pobiera świeżą i odświeża co 30 min.
  */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
-class DogView(context: Context) : WebView(context) {
+class DogView(context: Context, rear: Boolean = false) : WebView(context) {
 
     private val main = Handler(Looper.getMainLooper())
     private val weather = WeatherFetcher(context)
@@ -38,7 +38,7 @@ class DogView(context: Context) : WebView(context) {
         isVerticalScrollBarEnabled = false
         isHorizontalScrollBarEnabled = false
         addJavascriptInterface(Bridge(), "AndroidBridge")
-        loadUrl("file:///android_asset/jamnik.html")
+        loadUrl("file:///android_asset/jamnik.html" + if (rear) "?rear=1" else "")
     }
 
     inner class Bridge {

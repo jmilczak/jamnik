@@ -30,7 +30,7 @@ class DogActivity : Activity() {
             finish(); return
         }
         setShowWhenLocked(true)
-        dog = DogView(this)
+        dog = DogView(this, rear = wanted >= 0)
         setContentView(dog)
         window.insetsController?.let {
             it.hide(WindowInsets.Type.systemBars())
